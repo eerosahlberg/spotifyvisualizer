@@ -35,7 +35,7 @@ function aggregateMinutesByPeriod(items, mode) {
 	}
 	return Object.entries(counts)
 		.map(([period, minutes]) => ({ period, minutes: Math.round(minutes) }))
-		.sort((a, b) => a.period.localeCompare(b.period));
+		.sort((a, b) => comparePeriods(a.period, b.period));
 }
 // Ryhmittely periodin mukaan
 function aggregateByPeriod(items, mode, key) {
@@ -72,6 +72,23 @@ function getWeekNumber(date) {
 	d.setUTCDate(d.getUTCDate() + 4 - dayNum);
 	const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
 	return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+}
+// Järjestysavain periodille: [vuosi, alajakso]. Alajakso on viikko, kuukausi tai 0 (vuosi).
+function parsePeriod(period) {
+	const year = Number(period.slice(0, 4));
+	let sub = 0;
+	if (period.includes('-vko')) {
+		sub = Number(period.split('-vko')[1]);
+	} else if (period.length > 4) {
+		sub = Number(period.slice(5, 7));
+	}
+	return [year, sub];
+}
+// Numeerinen vertailu, jotta esim. vko10 tulee vko9:n jälkeen
+function comparePeriods(a, b) {
+	const [yearA, subA] = parsePeriod(a);
+	const [yearB, subB] = parsePeriod(b);
+	return yearA - yearB || subA - subB;
 }
 // Preprosessointi: suodatetaan peräkkäiset samat trackit, joiden playedAt-ero on yli 2x duration
 function preprocessData(items) {
@@ -179,7 +196,7 @@ function App() {
 		[processedItems, periodMode],
 	);
 	const minutesByPeriod = useMemo(() => aggregateMinutesByPeriod(processedItems, periodMode), [processedItems, periodMode]);
-	const periods = useMemo(() => Object.keys(tracksByPeriod).sort().reverse(), [tracksByPeriod]);
+	const periods = useMemo(() => Object.keys(tracksByPeriod).sort(comparePeriods).reverse(), [tracksByPeriod]);
 
 	return (
 		<div className='App'>
