@@ -142,9 +142,18 @@ function App() {
 							})
 						: undefined,
 				});
-				const command = new ScanCommand({ TableName: TABLE_NAME });
-				const data = await client.send(command);
-				setItems(data.Items || []);
+				const allItems = [];
+				let lastEvaluatedKey;
+				do {
+					const command = new ScanCommand({
+						TableName: TABLE_NAME,
+						ExclusiveStartKey: lastEvaluatedKey,
+					});
+					const data = await client.send(command);
+					if (data.Items) allItems.push(...data.Items);
+					lastEvaluatedKey = data.LastEvaluatedKey;
+				} while (lastEvaluatedKey);
+				setItems(allItems);
 			} catch (err) {
 				setError(err.message || 'Virhe haettaessa dataa');
 			} finally {
